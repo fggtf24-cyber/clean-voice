@@ -31,7 +31,7 @@ struct Preset {
 
 const HUM_MODES: [HumMode; 3] = [HumMode::Off, HumMode::Hz50, HumMode::Hz60];
 
-/// Global settings shared by all plugin instances: %APPDATA%\CleanVoice\settings.json
+/// Global settings shared by all plugin instances for this user.
 #[derive(Serialize, Deserialize)]
 struct Store {
     #[serde(default = "yes")]
@@ -53,7 +53,11 @@ impl Default for Store {
 
 impl Store {
     fn path() -> Option<PathBuf> {
-        Some(PathBuf::from(std::env::var_os("APPDATA")?).join("CleanVoice").join("settings.json"))
+        #[cfg(target_os = "macos")]
+        let base = PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support");
+        #[cfg(not(target_os = "macos"))]
+        let base = PathBuf::from(std::env::var_os("APPDATA")?);
+        Some(base.join("CleanVoice/settings.json"))
     }
     fn load() -> Self {
         Self::path()
@@ -364,6 +368,11 @@ pub fn create(params: Arc<CvParams>, reduction: Arc<AtomicF32>) -> Option<Box<dy
                     let label = format!("{} v{version}", t("ОБНОВИТЬ ДО", "UPDATE TO"));
                     if plate_button(ui, rr(36.0, 284.0, 200.0, 302.0), &label) {
                         crate::update::install(upd.clone());
+                    }
+                }
+                crate::update::State::DownloadFailed => {
+                    if plate_button(ui, rr(36.0, 284.0, 200.0, 302.0), t("ОШИБКА · ПОВТОРИТЬ", "FAILED · RETRY")) {
+                        crate::update::refresh(upd.clone());
                     }
                 }
                 crate::update::State::Downloading => {
