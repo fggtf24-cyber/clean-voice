@@ -7,6 +7,7 @@ version=$(awk -F '"' '/^version = /{print $2; exit}' Cargo.toml)
 mkdir -p dist
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
+chmod 755 "$stage"
 id=io.github.fggtf24-cyber.clean-voice
 for format in vst3 clap; do
     folder=$(echo "$format" | tr '[:lower:]' '[:upper:]')
@@ -17,7 +18,7 @@ for format in vst3 clap; do
     plutil -replace CFBundleIdentifier -string "$id.$format" "$info"
     plutil -replace CFBundleVersion -string "$version" "$info"
     plutil -replace CFBundleShortVersionString -string "$version" "$info"
-    lipo -verify_arch arm64 "$bundle/Contents/MacOS/Clean Voice"
+    lipo "$bundle/Contents/MacOS/Clean Voice" -verify_arch arm64
     codesign --force --sign - "$bundle"
     codesign --verify --strict --verbose "$bundle"
 done

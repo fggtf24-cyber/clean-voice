@@ -81,7 +81,7 @@ def render(factory, rate, block, audio):
     return result[:, latency:latency + audio.shape[1]], latency, np.array(times)
 
 
-def run(factory, rate, block, channels, voice):
+def run(factory, rate, block, channels, voice, voice_rate):
     rng = np.random.default_rng(42)
     ref = np.zeros(rate * 6, dtype=np.float32)
     ref[rate:rate * 5] = np.interp(np.arange(rate * 4) * voice_rate / rate,
@@ -100,9 +100,9 @@ def run(factory, rate, block, channels, voice):
           f'noise drop={reduction:.1f}dB speech corr={corr:.3f} | '
           f'budget={budget:.2f}ms avg={times.mean():.2f}ms p99={p99:.2f}ms '
           f'max={times.max():.2f}ms over={sum(times > budget)}/{len(times)}', flush=True)
-    assert reduction > 6 and corr > 0.55 and 0 < latency < rate // 5
-    if block >= 512:
-        assert p99 < budget
+    expected_latency = 2400 if rate == 48000 else 2719
+    return (reduction > 6 and corr > 0.55 and latency == expected_latency
+            and (block < 512 or p99 < budget))
 
 
 if __name__ == '__main__':
@@ -110,7 +110,10 @@ if __name__ == '__main__':
     lib.GetPluginFactory.restype = P
     factory = lib.GetPluginFactory()
     voice, voice_rate = sf.read(sys.argv[2], dtype='float32', always_2d=True)
+    results = []
     for config in [(48000, 512, 2), (48000, 1024, 2), (44100, 512, 2),
                    (48000, 256, 2), (48000, 128, 2), (48000, 512, 1)]:
-        run(factory, *config, voice[:, 0])
+        results.append(run(factory, *config, voice[:, 0], voice_rate))
     method(factory, 2)(factory)
+    if not all(results):
+        sys.exit('Failed speech, latency, suppression or timing check')

@@ -23,7 +23,8 @@ jobs:
           sysctl -n machdep.cpu.brand_string
           rustc -vV | grep 'host: aarch64-apple-darwin'
           echo "RUST_VERSION=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_ENV"
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: cache
         with:
           path: |
             ~/.cargo/git
@@ -34,6 +35,14 @@ jobs:
         run: cargo xtask bundle clean_voice --release --locked --lib
       - name: Test plugin
         run: cargo test --release --locked --lib
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            target/release
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Package and verify installation
         run: |
           bash installer/macos.sh
@@ -41,13 +50,14 @@ jobs:
           for kind in VST3 CLAP; do
             bundle="/Library/Audio/Plug-Ins/$kind/Clean Voice.$(echo "$kind" | tr '[:upper:]' '[:lower:]')"
             codesign --verify --strict --verbose "$bundle"
-            lipo -verify_arch arm64 "$bundle/Contents/MacOS/Clean Voice"
+            lipo "$bundle/Contents/MacOS/Clean Voice" -verify_arch arm64
           done
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Test installed VST3 with speech and noise
+      - name: Check installed CLAP and test VST3 with speech and noise
         run: |
+          python tests/clap_load.py "/Library/Audio/Plug-Ins/CLAP/Clean Voice.clap/Contents/MacOS/Clean Voice"
           python -m pip install numpy soundfile
           say -o "$RUNNER_TEMP/voice.aiff" "We are testing the sound of a voice with background noise. Listen for interruptions and changes in volume."
           python tests/realtime.py "/Library/Audio/Plug-Ins/VST3/Clean Voice.vst3/Contents/MacOS/Clean Voice" "$RUNNER_TEMP/voice.aiff"
