@@ -1,0 +1,50 @@
+name: macOS Apple Silicon
+on:
+  push:
+    branches: [main, macos-arm64]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check native toolchain
+        run: |
+          sysctl -n machdep.cpu.brand_string
+          rustc -vV | grep 'host: aarch64-apple-darwin'
+          echo "RUST_VERSION=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            target/release
+          key: mac-arm64-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
+      - name: Build native bundles
+        run: cargo xtask bundle clean_voice --release --locked
+      - name: Test plugin
+        run: cargo test --release --locked --lib
+      - name: Package and verify installation
+        run: |
+          bash installer/macos.sh
+          sudo /usr/sbin/installer -pkg dist/*.pkg -target /
+          for kind in VST3 CLAP; do
+            bundle="/Library/Audio/Plug-Ins/$kind/Clean Voice.$(echo "$kind" | tr '[:upper:]' '[:lower:]')"
+            codesign --verify --strict --verbose "$bundle"
+            lipo -verify_arch arm64 "$bundle/Contents/MacOS/Clean Voice"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: dist/*.pkg
+          if-no-files-found: error
