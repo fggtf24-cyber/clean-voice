@@ -4,7 +4,7 @@ exclude = ["vendor"]
 
 [package]
 name = "clean_voice"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "DeepFilterNet3 voice denoiser (VST3/CLAP)"
@@ -22,6 +22,7 @@ ndarray = "0.15"
 hound = "3.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 ureq = { version = "2", features = ["json"] }
 
 [profile.release]

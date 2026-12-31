@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   package:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
@@ -31,7 +31,7 @@ jobs:
             target/release
           key: mac-arm64-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
       - name: Build native bundles
-        run: cargo xtask bundle clean_voice --release --locked
+        run: cargo xtask bundle clean_voice --release --locked --lib
       - name: Test plugin
         run: cargo test --release --locked --lib
       - name: Package and verify installation
@@ -43,6 +43,14 @@ jobs:
             codesign --verify --strict --verbose "$bundle"
             lipo -verify_arch arm64 "$bundle/Contents/MacOS/Clean Voice"
           done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test installed VST3 with speech and noise
+        run: |
+          python -m pip install numpy soundfile
+          say -o "$RUNNER_TEMP/voice.aiff" "We are testing the sound of a voice with background noise. Listen for interruptions and changes in volume."
+          python tests/realtime.py "/Library/Audio/Plug-Ins/VST3/Clean Voice.vst3/Contents/MacOS/Clean Voice" "$RUNNER_TEMP/voice.aiff"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-arm64

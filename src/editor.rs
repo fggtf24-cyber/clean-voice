@@ -370,6 +370,11 @@ pub fn create(params: Arc<CvParams>, reduction: Arc<AtomicF32>) -> Option<Box<dy
                         crate::update::install(upd.clone());
                     }
                 }
+                crate::update::State::DownloadFailed => {
+                    if plate_button(ui, rr(36.0, 284.0, 200.0, 302.0), t("ОШИБКА · ПОВТОРИТЬ", "FAILED · RETRY")) {
+                        crate::update::refresh(upd.clone());
+                    }
+                }
                 crate::update::State::Downloading => {
                     pt.text(p(36.0, 293.0), Align2::LEFT_CENTER, t("ЗАГРУЗКА ОБНОВЛЕНИЯ…", "DOWNLOADING UPDATE…"), font(10.0), RUST);
                 }
